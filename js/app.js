@@ -51,7 +51,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.class
 
 // Hell und dunkel, Sprache
 const modusNeu = m => { document.documentElement.dataset.modus = m; $$('[data-modusknopf]').forEach(b => b.setAttribute('aria-pressed', m === 'dunkel')); $('meta[name=theme-color]').content = m === 'dunkel' ? '#131619' : '#ffffff'; };
-modusNeu(document.documentElement.dataset.modus ?? 'hell');
+modusNeu(document.documentElement.dataset.modus ?? 'hell'); window.modusBereit = true; // davor schaltet das kleine Skript im Seitenkopf
 $$('[data-modusknopf]').forEach(b => b.onclick = () => { const m = document.documentElement.dataset.modus === 'dunkel' ? 'hell' : 'dunkel'; try { localStorage.setItem('modus', m); } catch {} document.startViewTransition && !ruhig ? document.startViewTransition(() => modusNeu(m)) : modusNeu(m); });
 $$('a[data-sprache]').forEach(a => a.addEventListener('click', () => { a.href = a.href.split(/[?#]/)[0] + location.search + location.hash; }));
 { const d = $('.sprache'); document.addEventListener('click', e => { if (!d.contains(e.target)) d.open = false; }); d.addEventListener('keydown', e => { if (e.key === 'Escape' && d.open) { d.open = false; $('summary', d).focus(); } }); }
