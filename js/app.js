@@ -56,6 +56,20 @@ $$('[data-modusknopf]').forEach(b => b.onclick = () => { const m = document.docu
 $$('a[data-sprache]').forEach(a => a.addEventListener('click', () => { a.href = a.href.split(/[?#]/)[0] + location.search + location.hash; }));
 { const d = $('.sprache'); document.addEventListener('click', e => { if (!d.contains(e.target)) d.open = false; }); d.addEventListener('keydown', e => { if (e.key === 'Escape' && d.open) { d.open = false; $('summary', d).focus(); } }); }
 
+// Hintergrundmusik: startet, sobald der Browser Ton erlaubt (meist ab dem ersten Klick), spielt auf der nächsten Seite weiter, Abschalten wird gemerkt
+{ const b = $('[data-musik]'), LAUT = .35, lies = (s, k) => { try { return s.getItem(k); } catch { return null; } }, merk = (s, k, v) => { try { s.setItem(k, v); } catch {} };
+  let ton, laedt, blende, an = lies(localStorage, 'musik') !== 'aus' && !navigator.connection?.saveData;
+  const zeig = () => { const l = !!ton && !ton.paused; b.setAttribute('aria-pressed', l); b.classList.toggle('spielt', l); };
+  const hole = () => laedt ??= fetch('/autoland-celle-demo/ton/hintergrund.m4a').then(r => { if (!r.ok) throw Error(r.status); return r.blob(); }).then(d => { ton = new Audio(URL.createObjectURL(d)); ton.loop = true; ton.volume = 0; ton.currentTime = +lies(sessionStorage, 'musik-stelle') || 0; ton.onplay = ton.onpause = zeig; }).catch(e => { laedt = null; throw e; });
+  const lauter = () => { clearInterval(blende); blende = setInterval(() => { ton.volume = Math.min(LAUT, ton.volume + .01); if (ton.volume >= LAUT) clearInterval(blende); }, 60); };
+  const spiel = async () => { try { await hole(); if (!an || document.hidden) return; await ton.play(); if (!an || document.hidden) return ton.pause(); weg(); lauter(); } catch {} };
+  const klick = e => { if (!e.target.closest('a,[data-musik]')) spiel(); }, weg = () => document.removeEventListener('click', klick);
+  b.hidden = false; b.onclick = () => { an = !(ton && !ton.paused); merk(localStorage, 'musik', an ? 'an' : 'aus'); if (an) spiel(); else { weg(); clearInterval(blende); ton.pause(); } };
+  if (an) { document.addEventListener('click', klick); if (navigator.userActivation?.hasBeenActive || lies(sessionStorage, 'musik-lief')) spiel(); }
+  document.addEventListener('visibilitychange', () => { if (!ton) return; if (document.hidden) ton.pause(); else if (an && lies(sessionStorage, 'musik-lief')) spiel(); });
+  addEventListener('pagehide', () => { if (ton) { merk(sessionStorage, 'musik-stelle', ton.currentTime); if (an && ton.currentTime) merk(sessionStorage, 'musik-lief', '1'); ton.pause(); } }); addEventListener('pageshow', e => { if (e.persisted && ton && an) spiel(); });
+}
+
 // Einwilligung: Google Analytics lädt erst nach Zustimmung
 const ck = $('.cookies'), lesen = () => { try { return JSON.parse(localStorage.getItem('einwilligung')); } catch { return null; } };
 const analytics = () => { if (window.gtag || window.DEMO) return; const id = 'G-R008J7JWPD'; window.dataLayer = []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', id); const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id; document.head.append(s); };
