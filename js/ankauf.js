@@ -1,4 +1,5 @@
 // Fahrzeugbewertung: macht aus dem Ankaufsformular ein geführtes Tool. Ohne JavaScript bleibt das normale Formular nutzbar.
+import { tx } from './sprache.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const f = $('[data-formular=ankauf]'), e = f.elements, ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const MODELLE = {
@@ -23,19 +24,19 @@ regler.oninput = () => { e.kilometer.value = punkt(regler.value); regler.style.s
 
 // Fahrzeugskizze: die Flächen schalten die echten Auswahlkästchen
 const flaechen = $$('[data-stelle]', f), kasten = n => $$('[name=Schadenstellen]', f).find(k => k.value === n), stellen = () => $$('[name=Schadenstellen]:checked', f).map(k => k.value);
-const skizzeNeu = () => { flaechen.forEach(p => p.classList.toggle('an', kasten(p.dataset.stelle).checked)); $('[data-stellen]', f).textContent = stellen().filter(s => flaechen.some(p => p.dataset.stelle === s)).join(', ') || 'Keine Stelle markiert'; };
+const skizzeNeu = () => { flaechen.forEach(p => p.classList.toggle('an', kasten(p.dataset.stelle).checked)); $('[data-stellen]', f).textContent = stellen().filter(s => flaechen.some(p => p.dataset.stelle === s)).map(tx).join(', ') || tx('Keine Stelle markiert'); };
 flaechen.forEach(p => { p.onclick = () => kasten(p.dataset.stelle).click(); const k = kasten(p.dataset.stelle); k.onfocus = () => p.classList.toggle('fokus', k.matches(':focus-visible')); k.onblur = () => p.classList.remove('fokus'); });
 
 // Fotos: feste Motive, Ablegen per Maus, große Bilder werden vor dem Senden verkleinert
 const MOTIVE = ['Vorne schräg', 'Hinten schräg', 'Innenraum', 'Tacho', 'Schäden', 'Fahrzeugschein'], MEHR = 'Mehrere Fotos auf einmal wählen', MAX = 12, fotos = new Map();
 const feld = $('[data-feld=Fotos]', f), datei = e.Fotos, raster = document.createElement('div'); raster.className = 'fotos'; datei.after(raster); datei.classList.add('versteckt'); datei.tabIndex = -1; let ziel = null, arbeitet = 0;
-const melde = t => { $('.feldfehler', feld)?.remove(); if (t) { const s = document.createElement('small'); s.className = 'feldfehler'; s.setAttribute('role', 'alert'); s.textContent = t; feld.append(s); } };
+const melde = t => { $('.feldfehler', feld)?.remove(); if (t) { const s = document.createElement('small'); s.className = 'feldfehler'; s.setAttribute('role', 'alert'); s.textContent = tx(t); feld.append(s); } };
 const zeichne = () => {
   const plaetze = [...MOTIVE, ...[...fotos.keys()].filter(k => !MOTIVE.includes(k))]; if (fotos.size < MAX) plaetze.push(MEHR);
   raster.replaceChildren(...plaetze.map(m => { const x = fotos.get(m), d = document.createElement('div'); d.className = 'foto' + (x ? ' voll' : m === MEHR ? ' mehr' : '');
-    const b = document.createElement('button'); b.type = 'button'; b.onclick = () => { ziel = m; datei.multiple = m === MEHR; datei.click(); }; b.setAttribute('aria-label', x ? `${m}: Foto ersetzen` : m === MEHR ? m : `${m}: Foto hinzufügen`);
-    if (x?.url) { const i = new Image(); i.src = x.url; i.alt = ''; b.append(i); } const t = document.createElement('span'); t.textContent = x && !x.url ? x.file.name : m; b.append(t); d.append(b);
-    if (x) { const w = document.createElement('button'); w.type = 'button'; w.className = 'foto-weg'; w.textContent = '×'; w.setAttribute('aria-label', `${m}: Foto entfernen`); w.onclick = () => { if (x.url) URL.revokeObjectURL(x.url); fotos.delete(m); melde(''); zeichne(); uebersicht(); }; d.append(w); } return d; }));
+    const b = document.createElement('button'); b.type = 'button'; b.onclick = () => { ziel = m; datei.multiple = m === MEHR; datei.click(); }; b.setAttribute('aria-label', x ? `${tx(m)}: ${tx('Foto ersetzen')}` : m === MEHR ? tx(m) : `${tx(m)}: ${tx('Foto hinzufügen')}`);
+    if (x?.url) { const i = new Image(); i.src = x.url; i.alt = ''; b.append(i); } const t = document.createElement('span'); t.textContent = x && !x.url ? x.file.name : tx(m); b.append(t); d.append(b);
+    if (x) { const w = document.createElement('button'); w.type = 'button'; w.className = 'foto-weg'; w.textContent = '×'; w.setAttribute('aria-label', `${tx(m)}: ${tx('Foto entfernen')}`); w.onclick = () => { if (x.url) URL.revokeObjectURL(x.url); fotos.delete(m); melde(''); zeichne(); uebersicht(); }; d.append(w); } return d; }));
 };
 const verkleinern = async d => {
   const pdf = /\.pdf$/i.test(d.name), gut = /\.(jpe?g|png|gif|pdf)$/i.test(d.name);
@@ -65,16 +66,16 @@ f.daten = () => { const d = new FormData(f); d.delete('Fotos'); for (const [m, x
 
 // Übersicht, die beim Ausfüllen mitwächst
 const ueb = $('[data-uebersicht]'), wa = $('[data-wa]'), waBasis = wa.href;
-const angaben = () => { const j = wert('EZJahr'), m = wert('EZMonat'); return [['Erstzulassung', j && (m && /^\d/.test(j) ? `${m}/${j}` : j)], ['Kilometerstand', wert('kilometer') && wert('kilometer') + ' km'], ['Kraftstoff', wert('Kraftstoff')], ['Getriebe', wert('Getriebe')], ['Vorbesitzer', wert('Vorbesitzer').replace(/ ?Vorbesitzer/, '').replace('Kein', 'Keine')], ['Scheckheft', wert('Scheckheftgepflegt')], ['Unfallfrei', wert('unfallfrei')], ['Schadenstellen', stellen().join(', ')], ['Fotos', fotos.size ? String(fotos.size) : ''], ['Preisvorstellung', wert('Preisvorstellung') && wert('Preisvorstellung') + ' €']].filter(x => x[1]); };
+const angaben = () => { const j = wert('EZJahr'), m = wert('EZMonat'); return [['Erstzulassung', j && (m && /^\d/.test(j) ? `${m}/${j}` : j)], ['Kilometerstand', wert('kilometer') && wert('kilometer') + ' km'], ['Kraftstoff', wert('Kraftstoff')], ['Getriebe', wert('Getriebe')], ['Vorbesitzer', wert('Vorbesitzer').replace(/ ?Vorbesitzer/, '').replace('Kein', 'Keine')], ['Scheckheft', wert('Scheckheftgepflegt')], ['Unfallfrei', wert('unfallfrei')], ['Schadenstellen', stellen().join(', ')], ['Fotos', fotos.size ? String(fotos.size) : ''], ['Preisvorstellung', wert('Preisvorstellung') && wert('Preisvorstellung') + ' €']].filter(x => x[1]).map(([k, w]) => [tx(k), k === 'Schadenstellen' ? stellen().map(tx).join(', ') : tx(w)]); };
 const uebersicht = () => {
   const name = [wert('Marke'), wert('Modell')].filter(Boolean).join(' '), a = angaben(); ueb.hidden = !name; $('h2', ueb).textContent = name;
   const dl = $('dl', ueb), alt = new Map($$('div', dl).map(d => [d.firstChild.textContent, d]));
   for (const [k, w] of a) { let d = alt.get(k); if (!d) { d = document.createElement('div'); d.append(document.createElement('dt'), document.createElement('dd')); d.firstChild.textContent = k; if (!ruhig) d.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.16,1,.3,1)' }); } alt.delete(k); d.lastChild.textContent = w; dl.append(d); } alt.forEach(d => d.remove());
-  wa.href = name ? `${waBasis}?text=${encodeURIComponent(`Guten Tag, ich möchte mein Auto verkaufen:\n${name}\n${a.filter(x => x[0] !== 'Fotos').map(x => x.join(': ')).join('\n')}`)}` : waBasis;
+  wa.href = name ? `${waBasis}?text=${encodeURIComponent(`${tx('Guten Tag, ich möchte mein Auto verkaufen:')}\n${name}\n${a.filter(x => x[0] !== tx('Fotos')).map(x => x.join(': ')).join('\n')}`)}` : waBasis;
 };
 
 // Fortschritt und Schrittwechsel
-const teile = $$('[data-schritt]', f), bahn = document.createElement('ol'); bahn.className = 'bahn'; bahn.innerHTML = ['Fahrzeug', 'Daten', 'Zustand', 'Fotos', 'Kontakt'].map(t => `<li><button type="button">${t}</button></li>`).join(''); f.prepend(bahn);
+const teile = $$('[data-schritt]', f), bahn = document.createElement('ol'); bahn.className = 'bahn'; bahn.innerHTML = ['Fahrzeug', 'Daten', 'Zustand', 'Fotos', 'Kontakt'].map(t => `<li><button type="button">${tx(t)}</button></li>`).join(''); f.prepend(bahn);
 const punkte = $$('button', bahn); let war = 0, weit = 0;
 const stand = i => { weit = Math.max(weit, i); punkte.forEach((b, j) => { b.disabled = j > weit; j === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); b.classList.toggle('fertig', j < i); }); if (i !== war && !ruhig) teile[i].animate([{ opacity: 0, transform: `translateX(${i > war ? 44 : -44}px)` }, { opacity: 1, transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.16,1,.3,1)' }); war = i; };
 f.addEventListener('schritt', x => { stand(x.detail); merke(); });
